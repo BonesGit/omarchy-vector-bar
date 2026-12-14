@@ -142,7 +142,7 @@ PopupCard {
         label: "Top padding"
         from: 0
         to: 200
-        stepSize: 2
+        stepSize: 1
         value: root.settingInt("topPadding", 32)
         foreground: root.foreground
         accent: root.accent
@@ -157,7 +157,7 @@ PopupCard {
         label: "Right padding"
         from: 0
         to: 200
-        stepSize: 2
+        stepSize: 1
         value: root.settingInt("rightPadding", 6)
         foreground: root.foreground
         accent: root.accent
