@@ -5,8 +5,16 @@ import qs.Commons as Commons
 import qs.Ui
 
 // Right-click settings card for the Vector Bar pill.
+// grabFocus makes this a real popup instead of a tooltip, so the fields
+// can take the keyboard. The card's own Hyprland focus grab fights that
+// popup grab: the card either closes as soon as it opens, or it keeps the
+// keyboard for the first open only. "hover" turns that grab off. Outside
+// clicks still dismiss it, via the popup grab, and onClosed clears `open`.
 PopupCard {
   id: root
+
+  grabFocus: true
+  triggerMode: "hover"
 
   property var settings: ({})
   // [width, height] from the live Hyprland client when Vector is visible.
@@ -48,6 +56,9 @@ PopupCard {
   }
 
   onOpenChanged: if (open) syncFields()
+  // Qt closes the popup on an outside click without clearing `open`.
+  // Leaving `open` true makes the next right-click toggle it shut.
+  onClosed: root.close()
 
   Column {
     id: body
