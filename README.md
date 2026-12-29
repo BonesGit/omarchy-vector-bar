@@ -78,7 +78,7 @@ Live bar instances do not pick up plugin-dir copies on their own.
 On launch the toggle resolves the binary in this order:
 
 1. Plugin setting `command` (absolute path, `~/…`, or a name on `PATH`)
-2. `Vector` or `vector` on `PATH`
+2. `vector-app`, `Vector`, or `vector` on `PATH`
 3. `Exec=` from `Vector.desktop` / `vector.desktop` under
 
    `~/.local/share/applications`, `/usr/local/share/applications`, or
@@ -93,10 +93,10 @@ If nothing is found, a Hyprland notification explains how to fix it.
 set `command` in the settings popup / `settings.json`, e.g.:
 
 ```json
-{ "command": "~/Applications/Vector.AppImage" }
+{ "command": "~/Applications/Vector_0.6.0_amd64.AppImage" }
 ```
 
-**Dev builds:** either `export PATH="$HOME/projects/Vector/src-tauri/target/release:$PATH"`
+**Dev builds:** either `export PATH="$HOME/projects/Vector/crates/vector-app/target/release:$PATH"`
 or set `command` to that binary. A `.desktop` `Exec=` that points at your
 release build also works.
 
@@ -136,7 +136,7 @@ plugin id (`io.github.bonesgit.omarchy-vector`), bar-entry keys, or a legacy
 
 ## Notes
 
-- Window match key is Hyprland class `Vector`.
+- Window match key is Hyprland class `io.vectorapp` (the GPUI client's `app_id`).
 - Hide parks the window on `special:vector-bar` (untoggled special workspace;
   Hyprland has no minimize). Do not reuse that name for other windows.
 - Dispatches always target `window = "address:0x..."` — acting on the
@@ -146,10 +146,11 @@ plugin id (`io.github.bonesgit.omarchy-vector`), bar-entry keys, or a legacy
 
 ### Vector window-state file
 
-Vector (Tauri + `tauri-plugin-window-state`) restores geometry from
-`~/.config/io.vectorapp/.window-state.json` at launch and ignores compositor
-resizes. Vector Bar seeds the `main` entry’s width/height there before spawn
-(and again when remembering a size) so the configured size actually sticks.
-Only that geometry is touched; other keys (including per-miniapp state) are
+GPUI restores geometry from `~/.config/io.vectorapp/gpui-window.json` at
+launch (falling back to the Tauri `~/.config/io.vectorapp/.window-state.json`)
+and ignores compositor resizes. Vector Bar seeds the width/height there
+before spawn (and again when remembering a size) so the configured size
+actually sticks. Only the main window's geometry is touched; other keys
+(including per-miniapp state) are
 preserved. If Vector changes that file’s format, launch sizing may break
 until this plugin is updated.

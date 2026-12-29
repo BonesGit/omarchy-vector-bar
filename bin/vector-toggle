@@ -22,7 +22,7 @@ One invocation per bar-button click (no flags = toggle):
                 then focus
   visible on the focused monitor
              -> HIDE: park on special:vector-bar (special workspace, not
-                toggled open). The Tauri process keeps running, so the
+                toggled open). The app process keeps running, so the
                 Nostr connection stays up.
   visible on a different monitor
              -> MOVE: jump to the focused monitor's active workspace,
@@ -41,7 +41,7 @@ reports native mode sizes, which is wrong for rotated monitors, so the
 per-monitor visual rect is read from the full-screen omarchy-background
 layer surface instead.
 
-Launch binary: setting `command` if set, else PATH (`Vector`), else a
+Launch binary: setting `command` if set, else PATH (`vector-app`), else a
 Vector*.desktop Exec=, else a Vector*.AppImage under common locations.
 """
 import fcntl
@@ -53,7 +53,7 @@ import subprocess
 import sys
 import time
 
-CLASS = "Vector"
+CLASS = "io.vectorapp"
 # Untoggled special workspace used as a minimize stand-in (never
 # togglespecialworkspace — only window.move here). Named for this plugin so
 # it does not collide with a user special:vector.
@@ -73,11 +73,12 @@ _LEGACY_SETTINGS_FILE = os.path.expanduser(
 _LEGACY_SIZE_STATE = os.path.expanduser(
     "~/.local/state/io.github.bonesgit.omarchy-vector/size.json"
 )
-# Vector (Tauri + tauri-plugin-window-state) restores its window geometry
-# from this file at launch and ignores compositor resizes, so the configured
-# size is seeded here before spawn. The app does not reliably write an
-# interactive resize back into this file; remember_size() snapshots the
-# live Hyprland size into SETTINGS_FILE + this file whenever we hide.
+# GPUI's window-state file: the main window restores geometry from this
+# first (see winstate::restore), falling back to the Tauri file below.
+# Neither reliably records an interactive resize, so remember_size()
+# snapshots the live Hyprland size into SETTINGS_FILE + both files
+# whenever we hide.
+GPUI_STATE_FILE = os.path.expanduser("~/.config/io.vectorapp/gpui-window.json")
 STATE_FILE = os.path.expanduser("~/.config/io.vectorapp/.window-state.json")
 # Runtime window-rule name (injected at launch, upserted by name — see
 # ensure_float_rule). Not in any config file: the plugin is the driver.
@@ -273,7 +274,7 @@ def _parse_desktop_exec(path):
 def resolve_app_bin(settings):
     """Locate the Vector binary for launch (portable across installs).
 
-    Order: plugin setting `command`, PATH (`Vector` / `vector`), Vector*.desktop
+    Order: plugin setting `command`, PATH (`vector-app` / `Vector` / `vector`), Vector*.desktop
     Exec=, then Vector*.AppImage under common user locations.
     """
     cmd = (settings.get("command") or "").strip()
@@ -288,7 +289,7 @@ def resolve_app_bin(settings):
                 return found
         log("setting command not executable: %s" % cmd)
 
-    for name in ("Vector", "vector"):
+    for name in ("vector-app", "Vector", "vector"):
         found = shutil.which(name)
         if found:
             return found
@@ -330,7 +331,8 @@ def resolve_app_bin(settings):
 
 def notify_missing_bin():
     msg = (
-        "Vector not found. Install it, add Vector to PATH, or set the plugin "
+        "Vector not found. Install it, add vector-app (dev build) or Vector "
+        "(installed package) to PATH, or set the plugin "
         "`command` setting to your binary/AppImage."
     )
     log(msg)
@@ -443,11 +445,11 @@ def ensure_float_rule(pin=True):
     lua = r"""
 local have = false
 for _, p in ipairs(o.floating_apps.class) do
-  if p == "^Vector$" then have = true end
+  if p == "^io.vectorapp$" then have = true end
 end
-hl.window_rule({ name = "%s", match = { class = "^Vector$" }, float = true, pin = %s, enabled = true })
+hl.window_rule({ name = "%s", match = { class = "^io.vectorapp$" }, float = true, pin = %s, enabled = true })
 if not have then
-  o.floating_apps.class[#o.floating_apps.class + 1] = "^Vector$"
+  o.floating_apps.class[#o.floating_apps.class + 1] = "^io.vectorapp$"
   if o.floating_apps_changed then o.floating_apps_changed() end
 end
 """ % (RULE_NAME, "true" if pin else "false")
@@ -493,14 +495,12 @@ def _read_json(path):
 
 
 def _seed_state(w, h):
-    """Point the window-state file at w x h so the app spawns at that size.
+    """Seed the window-state files at w x h so the app spawns at that size.
 
-    Only touches the "main" entry; per-miniapp state is preserved. Runs
-    before spawn, while the app is not running and the file is unheld.
-
-    A fresh file needs the full key set the app itself writes — with only
-    width/height present the plugin skips the restore and the app falls
-    back to its own Tauri default size.
+    GPUI reads gpui-window.json first, so seed that too; the Tauri file
+    below is its fallback. Only the main window's geometry is touched;
+    per-miniapp state in the Tauri file is preserved. Runs before spawn,
+    while the app is not running and the files are unheld.
     """
     d = _read_json(STATE_FILE) or {}
     m = d.get("main") or {
@@ -518,6 +518,18 @@ def _seed_state(w, h):
         os.replace(tmp, STATE_FILE)
     except Exception as e:
         log("state write failed: %s" % e)
+    # GPUI's own file takes precedence over the Tauri fallback above.
+    # display null restores centred on the primary display; the toggle
+    # re-anchors top-right after launch anyway.
+    try:
+        os.makedirs(os.path.dirname(GPUI_STATE_FILE), exist_ok=True)
+        tmp = GPUI_STATE_FILE + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump({"display": None, "mode": "windowed",
+                       "x": 0.0, "y": 0.0, "w": float(w), "h": float(h)}, f)
+        os.replace(tmp, GPUI_STATE_FILE)
+    except Exception as e:
+        log("gpui state write failed: %s" % e)
 
 
 def focus(c):
@@ -603,9 +615,9 @@ def remember_wh_bg(w, h):
 def remember_size(c, s=None):
     """Snapshot a Vector window's size for the next launch.
 
-    Vector's window-state plugin does not reliably record interactive
-    resizes, so we copy Hyprland's size into SETTINGS_FILE + STATE_FILE.
-    Size is still valid while parked on special:vector-bar.
+    GPUI's window-state does not reliably record interactive resizes, so
+    copy Hyprland's size into the settings and state files. Size is still
+    valid while parked on special:vector-bar.
     """
     if not c:
         return False

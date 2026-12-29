@@ -106,7 +106,7 @@ PopupCard {
       width: parent.width
       foreground: root.foreground
       accent: root.accent
-      placeholderText: "Vector, ~/Applications/Vector.AppImage, …"
+      placeholderText: "vector-app, ~/Applications/Vector_*.AppImage, …"
       onEditingFinished: root.saveRequested({ command: text.trim() })
       onAccepted: root.saveRequested({ command: text.trim() })
     }
