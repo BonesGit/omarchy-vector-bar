@@ -13,7 +13,7 @@ import os
 import subprocess
 import sys
 
-CLASS = "Vector"
+CLASS = "io.vectorapp"
 PLUGIN = "io.github.bonesgit.omarchy-vector-bar"
 TOGGLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vector-toggle")
 

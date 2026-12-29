@@ -85,7 +85,7 @@ BarWidget {
     var n = list.length
     for (var i = 0; i < n; i++) {
       var ipc = list[i].lastIpcObject
-      if (ipc && ipc["class"] === "Vector") return true
+      if (ipc && ipc["class"] === "io.vectorapp") return true
     }
     return false
   }
@@ -99,7 +99,7 @@ BarWidget {
     var n = list.length
     for (var i = 0; i < n; i++) {
       var ipc = list[i].lastIpcObject
-      if (!ipc || ipc["class"] !== "Vector") continue
+      if (!ipc || ipc["class"] !== "io.vectorapp") continue
       var sz = ipc["size"]
       if (sz && sz.length >= 2) return [Number(sz[0]), Number(sz[1])]
     }
@@ -153,7 +153,7 @@ BarWidget {
     var n = list.length
     for (var i = 0; i < n; i++) {
       var ipc = list[i].lastIpcObject
-      if (!ipc || ipc["class"] !== "Vector") continue
+      if (!ipc || ipc["class"] !== "io.vectorapp") continue
       var ws = ipc["workspace"]
       var name = ws && typeof ws === "object" ? ws["name"] : ws
       if (name === "special:vector-bar") return null

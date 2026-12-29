@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.bonesgit.omarchy-vector-bar",
   "name": "Vector Bar",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "BonesGit",
   "license": "MIT",
   "description": "Omarchy bar widget that shows/hides the Vector Nostr chat as a floating popup on the focused monitor. The Vector app keeps running while hidden.",
